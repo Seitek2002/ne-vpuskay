@@ -1,0 +1,27 @@
+'use strict';
+/* Звук: Web Audio. Звуки из коридора идут через «дверной» фильтр — при закрытых дверях глухо. */
+var NV = globalThis.NV = globalThis.NV || {};
+(() => {
+  const S = NV.snd = { ok: false, buf: {}, loops: {}, vol: 0.9, mus: 0.8, muted: false }; let c, master, sfx, corr, corrF, amb, mus, duck;
+  S.init = () => { // вызывать из нажатия
+    if (c) { if (c.state !== 'running') c.resume().catch(() => {}); return; } const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return; try { c = new AC({ latencyHint: 'interactive' }); } catch (e) { return; } S.ctx = c; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* старый Safari */ }
+    const g = (v, to) => { const n = c.createGain(); n.gain.value = v; n.connect(to); return n; }; const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.ratio.value = 12; lim.attack.value = 0.002; lim.release.value = 0.12; lim.knee.value = 4; lim.connect(c.destination);
+    master = g(S.muted ? 0 : S.vol, lim); duck = g(1, master); sfx = g(1, master); amb = g(0.8, duck); mus = g(S.mus, duck); corrF = c.createBiquadFilter(); corrF.type = 'lowpass'; corrF.frequency.value = 500; corrF.Q.value = 0.3; corrF.connect(sfx); corr = g(1, corrF); S.ok = true; c.resume().catch(() => {});
+  };
+  /* бесшовная петля: убрать тишину кодека, если браузер её оставил, и свести конец с началом */
+  const seam = (b, d) => { const sr = b.sampleRate, L = Math.round(d * sr), off = b.length - L > 0.015 * sr ? Math.min(b.length - L, Math.round(0.0251 * sr)) : 0, len = Math.min(L, b.length - off), n = Math.min(Math.round(0.02 * sr), len >> 2), out = c.createBuffer(b.numberOfChannels, len - n, sr); for (let k = 0; k < b.numberOfChannels; k++) { const a = b.getChannelData(k), o = out.getChannelData(k); o.set(a.subarray(off, off + len - n)); for (let i = 0; i < n; i++) { const u = i / n; o[i] = a[off + i] * Math.sqrt(u) + a[off + len - n + i] * Math.sqrt(1 - u); } } return out; };
+  S.decode = async (onp) => { if (!c) return; const fs = Object.keys(NV.assets.blobs).filter((f) => f.endsWith('.mp3')); let n = 0; const one = async (f) => { try { const ab = await NV.assets.blobs[f].arrayBuffer(); const b = await new Promise((r, j) => { const p = c.decodeAudioData(ab, r, j); p && p.catch && p.catch(j); }); const n = f.split('/').pop().slice(0, -4), D = NV.assets.pack.dur || {}; S.buf[n] = D[n] ? seam(b, D[n]) : b; } catch (e) { /* файл не распаковался — играем без него */ } onp && onp(++n / fs.length); };
+    const q = fs.slice(); await Promise.all(Array.from({ length: 5 }, async () => { while (q.length) await one(q.shift()); })); };
+  const now = () => c.currentTime;
+  const pick = (n) => { if (S.buf[n]) return S.buf[n]; const v = []; for (let i = 1; i < 6; i++) if (S.buf[n + i]) v.push(n + i); if (!v.length) return null; let k = v[Math.floor(Math.random() * v.length)]; if (v.length > 1 && k === S['_' + n]) k = v[(v.indexOf(k) + 1) % v.length]; S['_' + n] = k; return S.buf[k]; };
+  /** имя (или основа имени с номерами), o: {v громкость, r скорость, p панорама, bus: 'corr'|'amb'|'mus', d задержка, lp} */
+  S.play = (n, o = {}) => { if (!S.ok || c.state !== 'running') return null; const b = pick(n); if (!b) return null; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = o.r || 1; let t = c.createGain(); t.gain.value = o.v ?? 1; s.connect(t); let e = t; if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; e.connect(f); e = f; } if (o.p && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.p)); e.connect(p); e = p; } e.connect(o.bus === 'corr' ? corr : o.bus === 'amb' ? amb : o.bus === 'mus' ? mus : sfx); s.start(now() + (o.d || 0)); return { s, g: t, stop: (f = 0.1) => { try { t.gain.setTargetAtTime(0, now(), f / 3); s.stop(now() + f * 2); } catch (e2) { /* уже остановлен */ } } }; };
+  /** фоновая петля: S.loop('elevator_loop', 0.6) — плавно к громкости; 0 — затихнуть */
+  S.loop = (n, v, o = {}) => { if (!S.ok) return; let l = S.loops[n]; if (!l) { if (!v || !S.buf[n]) return; const s = c.createBufferSource(); s.buffer = S.buf[n]; s.loop = true; const g = c.createGain(); g.gain.value = 0; s.connect(g); g.connect(o.bus === 'mus' ? mus : o.bus === 'corr' ? corr : amb); s.start(0, o.at || 0); l = S.loops[n] = { s, g, v: 0 }; } if (Math.abs(l.v - v) > 0.004) { l.v = v; l.g.gain.setTargetAtTime(v, now(), o.t || 0.35); } if (o.r) l.s.playbackRate.setTargetAtTime(o.r, now(), 0.2); };
+  S.stop = (n, f = 0.6) => { const l = S.loops[n]; if (!l) return; l.g.gain.setTargetAtTime(0, now(), f / 3); try { l.s.stop(now() + f * 2); } catch (e) { /* уже */ } delete S.loops[n]; };
+  S.stopAll = (f = 0.3) => { for (const n in S.loops) S.stop(n, f); };
+  let lastGap = -1; S.gap = (g) => { if (!S.ok || Math.abs(g - lastGap) < 0.02) return; lastGap = g; corrF.frequency.setTargetAtTime(420 * Math.pow(40, Math.min(1, g * 1.4)), now(), 0.03); corr.gain.setTargetAtTime(0.55 + 0.45 * Math.min(1, g * 2), now(), 0.03); };
+  S.duck = (v, t = 0.05) => { if (S.ok) duck.gain.setTargetAtTime(v, now(), t); };
+  S.setVol = (v) => { S.vol = v; if (S.ok) master.gain.setTargetAtTime(S.muted ? 0 : v, now(), 0.03); }; S.setMus = (v) => { S.mus = v; if (S.ok) mus.gain.setTargetAtTime(v, now(), 0.05); };
+  S.pause = (p) => { if (c) (p ? c.suspend() : c.resume()).catch(() => {}); };
+})();
