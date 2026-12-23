@@ -1,0 +1,20 @@
+# промежуточные рисунки и сборка (гигабайты)
+art/out/
+art/target/
+dist/
+tools/test/out/
+__pycache__/
+*.pyc
+# рабочие черновики
+tools/pub/
+tools/wf_review.js
+tools/wfres.py
+tools/findings.py
+tools/peek.py
+tools/status.py
+tools/watch_art.mjs
+tools/patch*.py
+tools/dem3_*
+tools/test/rv_*
+tools/test/fix*.mjs
+tools/test/dbg.mjs

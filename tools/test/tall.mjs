@@ -1,0 +1,1 @@
+export default async ({ enter, ev, shot, sleep, until, W, H }) => { await enter('test&seed=5'); await sleep(1500); await shot(`t${W}x${H}_menu`); await ev(`document.querySelector('#bPlay').click()`); await until(`NV.test.sim&&NV.test.sim.phase==='open'`, 20000); await sleep(1800); await shot(`t${W}x${H}_open`); };

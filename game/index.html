@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Не впускай</title>
+<meta name="claude:search" content="Браузерный хоррор про лифт: спускаешься с 50 этажа на первый, впускаешь жильцов и успеваешь закрыть двери перед демонами. Мрачный пиксельный вид от первого лица, одна кнопка, звук, 12 жильцов, 11 демонов, бесконечный подвал. Browser horror elevator game, don't let the demons in, jump scares, pixel art.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0908">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Кабина лифта"></canvas>
+<div id="hud" hidden>
+  <div id="strip" aria-hidden="true"></div>
+  <p id="cap" role="status"></p>
+  <p id="hint" role="status"></p>
+  <button id="big" type="button"></button>
+</div>
+<div id="corner"><claude-share></claude-share><button id="bFull" type="button"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button><button id="bPause" type="button" hidden><svg viewBox="0 0 16 16"><path d="M5 3v10M11 3v10"/></svg></button></div>
+
+<section id="load" class="scr on"><div class="mid"><h1 data-t="title">Не впускай</h1><div id="led"><b id="pc">50</b></div><p id="lmsg" data-t="loading">Лифт вызван</p><button id="bGo" class="main" type="button" data-t="tap" hidden>Нажмите, чтобы войти</button><p class="dim" data-t="warn">Наденьте наушники. В игре есть вспышки света и резкие громкие звуки.</p></div></section>
+<section id="menu" class="scr"><h1 class="sr" data-t="title">Не впускай</h1><nav><div class="row top"><button id="bJour" type="button" data-t="journal">Журнал</button><button id="bPlay" class="main" type="button" data-t="play">Войти в лифт</button><button id="bSet" type="button" data-t="settings">Настройки</button></div><div class="row"><button id="bNew" type="button" data-t="restart" hidden></button><button id="bDeep" type="button" data-t="basement" hidden></button></div></nav></section>
+<section id="pause" class="scr veil"><div class="mid"><h2 data-t="pause">Пауза</h2><button id="bRes" class="main" type="button" data-t="resume">Продолжить</button><button id="bSet2" type="button" data-t="settings">Настройки</button><button id="bQuit" type="button" data-t="menu">В главное меню</button></div></section>
+<section id="set" class="scr veil"><div class="mid form"><h2 data-t="settings">Настройки</h2>
+  <label for="rVol"><span data-t="vol">Громкость</span><input id="rVol" type="range" min="0" max="100"></label>
+  <label for="rMus"><span data-t="mus">Музыка</span><input id="rMus" type="range" min="0" max="100"></label>
+  <label for="cCalm"><span data-t="calm">Меньше вспышек и тряски</span><input id="cCalm" type="checkbox"></label>
+  <div class="lab"><span data-t="lang">Язык</span><span class="seg"><button id="lRu" type="button">Русский</button><button id="lEn" type="button">English</button></span></div>
+  <button id="bSetX" class="main" type="button" data-t="back">Назад</button></div></section>
+<section id="jour" class="scr veil"><div class="book"><header><h2 data-t="journal">Журнал</h2><button id="bJourX" type="button" data-t="back">Назад</button></header><div id="jbody"></div></div></section>
+<section id="death" class="scr black"><div class="mid"><div id="dPic" class="pic"></div><p class="dim" data-t="youLet">Вы впустили</p><h2 id="dName"></h2><p id="dTip"></p><p id="dScore" class="dim"></p><button id="bRetry" class="main" type="button"></button><button id="bQuit2" type="button" data-t="menu">В главное меню</button></div></section>
+<section id="end" class="scr endv"><div class="mid wide"><p class="dim" data-t="endT">Первый этаж</p><h2 id="eCount"></h2><div id="eList"></div><p id="eText"></p><p id="eStat" class="dim"></p><div class="row"><button id="bAgain" class="main" type="button" data-t="again">Сыграть ещё раз</button><button id="bDeep2" type="button" data-t="basement">Спуститься в подвал</button><button id="bQuit3" type="button" data-t="menu">В главное меню</button></div></div></section>
+<section id="err" class="scr black"><div class="mid"><p id="eMsg"></p><button id="bRel" class="main" type="button" data-t="reload">Обновить</button></div></section>
+<script src="js/config.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/view.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

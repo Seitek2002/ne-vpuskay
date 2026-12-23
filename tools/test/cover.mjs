@@ -1,0 +1,4 @@
+// обложка для ссылки и снимок игры для описания
+export default async ({ enter, ev, sleep, shot }) => { await enter('test&seed=5'); await sleep(1500); await ev(`document.querySelector('#menu nav').style.visibility='hidden';document.querySelector('#corner').style.visibility='hidden'`); await sleep(300); await shot('cover');
+  await ev(`document.querySelector('#menu nav').style.visibility='';document.querySelector('#corner').style.visibility='';NV.test.start({mode:'story',from:50})`);
+  await ev(`(()=>{const s=NV.test.sim;s.step=()=>{};s.stop.theme='hotel';s.stop.plan.dark=0;s.phase='open';s.gap=1;s.saved=['klerk','babushka','povar'];s.ents=[{id:'medsestra',kind:'res',z:3.1,x:-.25},{id:'rogatyi',kind:'dem',z:6.2,x:.3}].map(e=>({ph:.1,dist:.3,st:'walk',a:1,shown:1,rt:2,mimic:0,...e}))})()`); await sleep(1500); await shot('play_shot'); };
