@@ -16,7 +16,7 @@ const until = async (e, ms = 20000) => { const t = Date.now(); while (Date.now()
 const shot = async (n) => { const r = await cdp('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, n + '.png'), Buffer.from(r.result.data, 'base64')); };
 const key = async (code, k = code, c = 0) => { await cdp('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k, windowsVirtualKeyCode: c }); await cdp('Input.dispatchKeyEvent', { type: 'keyUp', code, key: k, windowsVirtualKeyCode: c }); };
 const click = async (x, y) => { for (const t of ['mouseMoved', 'mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type: t, x, y, button: t === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }); };
-const go = async (q = 'test') => { await cdp('Page.navigate', { url: `http://127.0.0.1:${port}/index.html?${q}` }); await sleep(300); };
+const go = async (q = 'test') => { await cdp('Page.navigate', { url: (process.env.BASE || `http://127.0.0.1:${port}/index.html`) + '?' + q }); await sleep(300); };
 const enter = async (q = 'test') => { await go(q); await until(`(document.querySelector('#bGo') && !document.querySelector('#bGo').hidden) || !!document.querySelector('#err.on')`, 60000); await ev(`document.querySelector('#bGo').click()`); };
 let code = 0;
 try {
