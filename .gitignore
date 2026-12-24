@@ -16,5 +16,6 @@ tools/watch_art.mjs
 tools/patch*.py
 tools/dem3_*
 tools/test/rv_*
+tools/test/rv2_*
 tools/test/fix*.mjs
 tools/test/dbg.mjs
