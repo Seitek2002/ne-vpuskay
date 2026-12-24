@@ -27,7 +27,7 @@ var NV = globalThis.NV = globalThis.NV || {};
   const TURN_V = 1.75;
   const win = (D) => Math.max(0.62, lerp(1.85, 0.85, clamp(D, 0, 1)) - Math.max(0, D - 1) * 0.14); // окно безошибочного нажатия, секунды
   const mask = (e, D, a, b) => { e.clip = 'norm'; e.mimic = 1; e.rev = e.zl + e.v1 * lerp(a, b, clamp(D, 0, 1)); return e; }; // притворяется человеком и раскрывается за a…b секунд до «поздно»
-  const stand = (e, z, tl) => { e.z = z; e.t0 = 0; e.stand = Math.max(0.05, tl - (z - e.zl) / e.v1); return e; }; // стоит неподвижно, потом срывается с места
+  const stand = (e, z, tl) => { e.z = z; e.t0 = 0; e.ph = e.ph < 0.5 ? 0 : 0.5; e.stand = Math.max(0.05, tl - (z - e.zl) / e.v1); return e; }; // стоит неподвижно, потом срывается с места
   const split = (l, side) => l.forEach((e, i) => { e.lane = e.x = (i % 2 ? -1 : 1) * side * (e.kind === 'dem' ? 0.46 : 0.4); }); // соседи идут по разным сторонам, чтобы задний был виден
   const mimicId = (id) => id === 'double' || !!(NV.DEM[id] || {}).mimic;
   function plan(type, D, R, o) {
@@ -45,7 +45,7 @@ var NV = globalThis.NV = globalThis.NV || {};
     // коридор пуст, жилец выбегает из темноты позже
     else if (type === 'late') { t = R.range(4.3, 5.2); p.far = 0.5; addRes(1.0, { run: 1.65, cry: 1 }); if (dem) p.ents.push(demonEnt(dem, late(), D, R, { spd: 1.25 })); split(p.ents, side); }
     // жилец останавливается и оглядывается, потом бежит
-    else if (type === 'turn') { t += 1.5; addRes(1.25, { turnZ: R.range(4.3, 5.4), turnT: 0.95 }); p.ents.push(demonEnt(dem, late(), D, R, { spd: 1.12 })); split(p.ents, side); }
+    else if (type === 'turn') { t = Math.max(3.15, t + 1.5); addRes(1.25, { turnZ: R.range(4.3, 5.4), turnT: 0.95 }); p.ents.push(demonEnt(dem, late(), D, R, { spd: 1.12 })); split(p.ents, side); }
     // два чудовища: медленное ближе, быстрое его обгоняет
     else if (type === 'swarm') { t += 0.4; addRes(); if (!res.length) return p; p.ents.push(demonEnt(dem, late() + 0.5, D, R, { x: -side * 0.42 })); p.ents.push(demonEnt(o.dem2, late(), D, R, { x: side * 0.38, spd: 1.4 })); [0.5, -0.56, -0.08].forEach((x, i) => { p.ents[i].lane = p.ents[i].x = side * x; }); }
     // впереди притворщик, за ним чудовище: выглядит как погоня
@@ -57,6 +57,7 @@ var NV = globalThis.NV = globalThis.NV || {};
     else if (type === 'twin') { addRes(1.2, { x: side * 0.3 }); const e = mask(demonEnt('double', late() + 0.1, D, R, { as: res[0], x: -side * 0.3 }), D, 1.0, 0.7); e.clip = 'walk'; p.ents.push(e); split(p.ents, side); }
     else if (type === 'dark') { p.dark = 1; t += 0.8; addRes(); if (!o.calm) { const tl = (res.length ? late() : 3.6) + 0.35; const e = demonEnt('kukla', tl, D, R); e.jump = 1; e.tl = tl; p.ents.push(e); } }
     else if (type === 'empty') { p.auto = lerp(3.2, 2.6, D); if (dem) p.glass = dem; }
+    if ((type === 'late' || type === 'turn') && p.ents.length) { const r0 = p.ents[0].t0; for (const e of p.ents) if (e.kind === 'dem' && r0 > 0 && e.t0 < r0 + 0.3) { e.t0 = r0 + 0.3; e.z = Math.max(e.zl + 1.2, e.zl + e.v1 * (e.tl - e.t0)); } } // чудовище показывается после жильца, иначе его не отличить от одиночного
     if (o.jam) { p.jam = o.jam; for (const e of p.ents) if (e.kind === 'dem') { e.z += e.v1 * 0.5 * o.jam; e.tl += 0.5 * o.jam; } }
     if (o.pry) p.pry = { rate: lerp(0.27, 0.40, clamp(D, 0, 1)), dur: lerp(2.6, 3.4, clamp(D, 0, 1)) }; // после закрытия раздвигает двери: удерживать частыми нажатиями
     return p;
@@ -73,11 +74,11 @@ var NV = globalThis.NV = globalThis.NV || {};
     const push = (list, top) => { if (stops.length && stops[stops.length - 1].type === list[0].type) [list[0], list[1]] = [list[1], list[0]]; /* одно и то же дважды подряд не показываем */ const f = floors(top, list.length); list.forEach((l, i) => { const D = clamp((50 - f[i]) / 48, 0, 1); stops.push({ floor: f[i], D, ...l, plan: plan(l.type, D * 0.95 * soft, R, l) }); }); };
     const masks = R.shuffle(['bezlikaya', 'krikun']); // кто из притворщиков встретится первым — каждый раз по-разному
     for (const d of decs) {
-      if (d === 50) push([{ type: 'res', res: [nx()], tut: 1, say: 'i0' }, { type: 'demon', dem: 'utoplennik', tut: 2, say: 'i1', slack: 1.2 }, { type: 'chase', res: [nx()], dem: 'polzun' }, ...R.shuffle([{ type: 'empty', dem: 'vdova' }, { type: 'late', res: [nx()], dem: 'utoplennik', say: 'i7' }])], 50);
-      if (d === 40) { const two = R.shuffle([{ type: 'turn', res: [nx()], dem: 'vdova' }, { type: 'pass', res: [nx()], dem: 'dolgovyaz' }]); push([{ type: 'mimic', dem: masks[0], say: 'i2' }, two[0], ...R.shuffle([{ type: 'pair', dem: masks[0], dem2: 'polzun', say: 'i8' }, two[1]]), { type: 'demon', dem: 'polzun' }], 40); }
+      if (d === 50) push([{ type: 'res', res: [nx()], tut: 1, say: 'i0' }, { type: 'demon', dem: 'utoplennik', tut: 2, say: 'i1', slack: 1.2 }, { type: 'chase', res: [nx()], dem: 'polzun', say: 'i11' }, ...R.shuffle([{ type: 'empty', dem: 'vdova' }, { type: 'late', res: [nx()], dem: 'utoplennik', say: 'i7' }])], 50);
+      if (d === 40) { const two = R.shuffle([{ type: 'turn', res: [nx()], dem: 'vdova' }, { type: 'pass', res: [nx()], dem: 'dolgovyaz', say: 'i10' }]); push([{ type: 'mimic', dem: masks[0], say: 'i2' }, two[0], ...R.shuffle([{ type: 'pair', dem: masks[0], dem2: 'polzun', say: 'i8' }, two[1]]), { type: 'demon', dem: 'polzun' }], 40); }
       if (d === 30) push([...R.shuffle([{ type: 'chase', res: [nx()], dem: 'myasnik', pry: 1, say: 'i9' }, { type: 'mimic', dem: masks[1], res: [nx()] }]), { type: 'dark', stall: 1, say: 'i3' }, ...R.shuffle([R.pick([{ type: 'swarm', res: [], need: 1, dem: 'utoplennik', dem2: 'polzun' }, { type: 'turn', res: [], dem: 'dolgovyaz', need: 1 }]), { type: 'pair', dem: masks[1], dem2: 'vdova' }, R.pick([{ type: 'empty', dem: 'krikun' }, { type: 'lure', dem: 'dolgovyaz' }])])], 30);
       if (d === 20) push([{ type: 'swarm', res: [nx()], dem: 'utoplennik', dem2: 'potolochnik' }, { type: 'double', lazy: 1, say: 'i4' }, ...R.shuffle([{ type: 'twin', res: [nx()] }, { type: 'demon', dem: 'myasnik', jam: 2 }]), { type: 'pair', dem: 'double', dem2: R.pick(['dolgovyaz', 'polzun']), lazy: 1 }], 20);
-      if (d === 10) push([...R.shuffle([R.pick([{ type: 'pair', dem: 'double', dem2: 'vdova', lazy: 1, dark: 1 }, { type: 'pair', dem: R.pick(masks), dem2: 'potolochnik', dark: 1 }]), R.pick([{ type: 'dark', res: [], need: 1 }, { type: 'late', res: [], dem: 'polzun', need: 1 }]), { type: 'demon', dem: R.pick(['potolochnik', 'myasnik']), jam: 1, pry: 1 }]), { type: 'chase', res: [], need: 1, dem: 'rogatyi', say: 'i5', slack: 0.12, pry: 1 }], 10);
+      if (d === 10) push([...R.shuffle([R.pick([{ type: 'pair', dem: 'double', dem2: 'vdova', lazy: 1, dark: 1 }, { type: 'pair', dem: R.pick(masks), dem2: 'potolochnik', dark: 1 }]), R.pick([{ type: 'dark', res: [], need: 1 }, { type: 'late', res: [], dem: 'polzun', need: 1, slack: 0.12 }]), { type: 'demon', dem: R.pick(['potolochnik', 'myasnik']), jam: 1, pry: 1 }]), { type: 'chase', res: [], need: 1, dem: 'rogatyi', say: 'i5', slack: 0.12, pry: 1 }], 10);
     }
     for (const s of stops) if (s.need && pool.length) { s.res = [nx()]; s.plan = plan(s.type, s.D * 0.95 * soft, R, s); }
     // жильцы кончились (старое сохранение): остановка без жильца
@@ -149,7 +150,7 @@ var NV = globalThis.NV = globalThis.NV || {};
           if (e.st === 'walk') { let v = e.v; if (closing && e.z < 5) v *= 1.4; if (shut) v *= 1.2; const z1 = e.z - v * dt; e.dist += v * dt; e.x += (lane(e) - e.x) * dt * (closing && e.z - DOOR < v * (0.95 - this.closeT) ? 5 : e.lane ? 2.5 : 0.25);
             if (e.z > DOOR && z1 <= DOOR) { if (this.gap > SLIP || (closing && this.gap > SLIP * 0.8)) { e.st = 'board'; this.emit('board', e); } else { e.z = DOOR + 0.1; e.st = 'bang'; e.bt = 0; e.gx = this.side(e); if (!e.miss) { e.miss = 1; } this.emit('bang', e); continue; } }
             e.z = z1; }
-          else if (e.st === 'board') { e.z -= e.v * 0.95 * dt; e.dist += e.v * dt; e.x -= dt * (0.75 + Math.max(0, 1.35 - e.z) * 5); if (e.z < 0.72) { e.gone = 1; if (this.mode === 'story') this.saved.push(e.id); else this.count = (this.count || 0) + 1; this.emit('saved', e); } }
+          else if (e.st === 'board') { e.z -= e.v * 0.95 * dt; e.dist += e.v * dt; e.x -= dt * (0.75 + Math.max(0, 1.35 - e.z) * 5) * Math.max(1, e.v / c.v); if (e.z < 0.72) { e.gone = 1; if (this.mode === 'story') this.saved.push(e.id); else this.count = (this.count || 0) + 1; this.emit('saved', e); } }
           else if (e.st === 'bang') { e.bt += dt; }
         } else if (e.kind === 'dem') {
           if (e.st === 'walk' || e.st === 'rage') {
@@ -167,7 +168,7 @@ var NV = globalThis.NV = globalThis.NV || {};
       if (shut) for (const e of this.ents) if (e.st === 'bang' && !e.taken) { const d = this.ents.find((q) => q.kind === 'dem' && (q.st === 'glass' || q.z < 2.6)); if (d && e.bt > 0.5) { e.taken = 1; this.emit('taken', e); } }
     }
     /** у какого окна встать: левого или правого, лучше у свободного */
-    side(e) { const o = this.ents.find((q) => q !== e && !q.gone && q.gx && (q.st === 'bang' || q.st === 'glass')); return o ? -Math.sign(o.gx) * 0.38 : e.x < -0.05 ? -0.38 : e.x > 0.05 ? 0.38 : this.R() < 0.5 ? -0.38 : 0.38; }
+    side(e) { const o = this.ents.find((q) => q !== e && !q.gone && !q.taken && q.gx && (q.st === 'bang' || q.st === 'glass')); return o ? -Math.sign(o.gx) * 0.38 : e.x < -0.05 ? -0.38 : e.x > 0.05 ? 0.38 : this.R() < 0.5 ? -0.38 : 0.38; }
     shut() {
       let h = 0.75; for (const e of this.ents) { if (e.gone) continue; if (e.kind === 'res') { if (e.st === 'board') continue; h = Math.max(h, 1.9); if (e.st !== 'wait' || true) { if (this.mode === 'story' && !this.lost.includes(e.id)) { this.lost.push(e.id); } this.emit('lost', e); } } else { const t = (e.z - DOOR) / 3.5; if (e.st === 'glass') h = Math.max(h, 1.5); else if (t < (this.stop.plan.pry ? 2.4 : 1.5)) h = Math.max(h, t + 1.2); } }
       this.hold = h; this.set('closed'); const g = this.stop.plan.glass; if (g) { const e = { kind: 'dem', id: g, st: 'glass', z: DOOR + 0.12, x: 0, gx: this.R() < 0.5 ? -0.38 : 0.38, gt: 0, a: 1, dist: 0, clip: 'walk', n: 9, sneak: 1, v1: 1, v2: 1, zr: 0, zl: 0 }; if (this.R() < 0.75) { this.ents.push(e); this.hold = 1.7; this.emit('glass', e); this.emit('appear', e); } }
